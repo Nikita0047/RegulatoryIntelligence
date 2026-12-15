@@ -1,0 +1,29 @@
+# Python environments
+.venv/
+.venv-cdio/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# Generated data
+data/
+store/
+
+# Temporary files
+temp/
+tmp/
