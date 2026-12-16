@@ -27,3 +27,5 @@ store/
 # Temporary files
 temp/
 tmp/
+# Runtime monitoring state
+cdsco_agent_state.json

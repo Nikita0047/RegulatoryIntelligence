@@ -14,7 +14,7 @@ DB_CONNECTION = (
     "SERVER=tcp:localhost,63464;"
     "DATABASE=YourDb;"
     "Trusted_Connection=yes;"   # or UID=...;PWD=...;
-    "TrustServerCertificate=yes;"
+    "TrustServerCertificate=yes;")
 
 MAX_DEPTH = 3                 # how many clicks away from the start page we go
 MAX_PAGES_PER_TARGET = 150    # safety cap per authority
