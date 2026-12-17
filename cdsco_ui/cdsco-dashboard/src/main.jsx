@@ -1,9 +1,11 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import Dashboard from './pages/Dashboard'
+import Dashboard from './pages/dashboard'
 import CategoryDetails from './pages/CategoryDetails'
 import Login from './pages/Login'
+import Comparison from './pages/Comparision'
+import Contact from './pages/Contact'
 import './index.css'
 
 // Protected Route Component
@@ -22,10 +24,20 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         <Route path="/" element={
           <ProtectedRoute><Dashboard /></ProtectedRoute>
         } />
-        
+       
         <Route path="/category/:categoryName" element={
           <ProtectedRoute><CategoryDetails /></ProtectedRoute>
         } />
+
+        <Route path="/comparison" element={
+          <ProtectedRoute><Comparison /></ProtectedRoute>
+        } />
+
+        <Route path="/contact" element={
+          <ProtectedRoute><Contact /></ProtectedRoute>
+        } />
+        
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   </React.StrictMode>,

@@ -78,21 +78,39 @@ export default function Dashboard() {
 
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="relative z-10">
         
-        {/* Top Nav */}
+      {/* Top Nav */}
         <nav className="bg-[#050505]/80 backdrop-blur-xl border-b border-blue-900/30 px-6 md:px-8 py-4 flex justify-between items-center sticky top-0 z-50">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/')}>
             <div className="bg-blue-600/20 p-2 rounded-xl text-blue-500 border border-blue-500/30 shadow-[0_0_15px_rgba(59,130,246,0.3)]">
               <Activity size={22} />
             </div>
             <span className="text-xl md:text-2xl font-black tracking-tight text-white">Cliniminds <span className="text-blue-500">Intel</span></span>
           </div>
-          
-          {/* LOGOUT BUTTON */}
+
+          {/* NAVIGATION PILL: Home / CCT / Contact Us */}
+          <div className="hidden md:flex bg-[#0a0a0a] p-1.5 rounded-xl border border-blue-900/30 gap-1">
+            <button 
+              onClick={() => navigate('/')} 
+              className="px-5 py-2 text-sm font-bold rounded-lg transition-all bg-blue-600 text-white shadow-[0_0_15px_rgba(37,99,235,0.4)]"
+            >
+              Home
+            </button>
+            <button 
+              onClick={() => navigate('/comparison')} 
+              className="px-5 py-2 text-sm font-bold rounded-lg transition-all text-slate-500 hover:text-blue-400"
+            >
+              CCT
+            </button>
+            <button 
+              onClick={() => navigate('/contact')} 
+              className="px-5 py-2 text-sm font-bold rounded-lg transition-all text-slate-500 hover:text-blue-400"
+            >
+              Contact Us
+            </button>
+          </div>
+
           <button 
-            onClick={() => {
-              localStorage.removeItem('token');
-              window.location.href = '/login';
-            }}
+            onClick={() => { localStorage.removeItem('token'); window.location.href = '/login'; }}
             className="text-sm font-bold text-red-400 bg-red-500/10 hover:bg-red-500/20 px-4 py-2 rounded-xl transition-colors border border-red-500/20"
           >
             Log Out
