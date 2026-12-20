@@ -1,9 +1,37 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Activity, Mail, Phone, MapPin, Send, ArrowLeft } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 export default function Contact() {
   const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const [status, setStatus] = useState(null); // 'success' or 'error'
+
+  // --- THE BACKEND CONNECTION FUNCTION ---
+  const sendEmail = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setStatus(null);
+
+    try {
+      const response = await fetch('http://localhost:8001/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user_name: e.target.user_name.value,
+          user_email: e.target.user_email.value,
+          message: e.target.message.value,
+        }),
+      });
+      if (!response.ok) throw new Error("Failed");
+      setStatus('success');
+      e.target.reset();
+    } catch (err) {
+      setStatus('error');
+    }
+    setLoading(false);
+  };
 
   return (
     <div className="min-h-screen bg-[#050505] text-slate-200 font-sans relative">
@@ -22,16 +50,13 @@ export default function Contact() {
 
         {/* STYLED NAVIGATION PILL */}
         <div className="hidden md:flex bg-[#0a0a0a] p-1.5 rounded-xl border border-blue-900/30 gap-1">
-          <button 
-            onClick={() => navigate('/')} 
-            className="px-5 py-2 text-sm font-bold rounded-lg transition-all text-slate-500 hover:text-blue-400"
-          >
+          <button onClick={() => navigate('/')} className="px-5 py-2 text-sm font-bold rounded-lg transition-all text-slate-500 hover:text-blue-400">
             Home
           </button>
-          <button 
-            onClick={() => navigate('/contact')} 
-            className="px-5 py-2 text-sm font-bold rounded-lg transition-all bg-blue-600 text-white shadow-[0_0_15px_rgba(37,99,235,0.4)]"
-          >
+          <button onClick={() => navigate('/comparison')} className="px-5 py-2 text-sm font-bold rounded-lg transition-all text-slate-500 hover:text-blue-400">
+            CCT
+          </button>
+          <button onClick={() => navigate('/contact')} className="px-5 py-2 text-sm font-bold rounded-lg transition-all bg-blue-600 text-white shadow-[0_0_15px_rgba(37,99,235,0.4)]">
             Contact Us
           </button>
         </div>
@@ -51,6 +76,18 @@ export default function Contact() {
         >
           <h1 className="text-4xl font-black text-white mb-2">Contact <span className="text-blue-500">Us</span></h1>
           <p className="text-slate-400 mb-8">Have questions about the Regulatory Intelligence Platform? Get in touch.</p>
+
+          {/* Status Banners */}
+          {status === 'success' && (
+            <div className="bg-green-500/10 border border-green-500/30 text-green-400 p-4 rounded-xl mb-6 text-sm font-bold">
+              ✅ Message saved successfully! We will get back to you soon.
+            </div>
+          )}
+          {status === 'error' && (
+            <div className="bg-red-500/10 border border-red-500/30 text-red-400 p-4 rounded-xl mb-6 text-sm font-bold">
+              ❌ Failed to send message. Please try again.
+            </div>
+          )}
 
           <div className="space-y-6 mb-8">
             <div className="flex items-center gap-4 bg-[#0a0a0a] p-4 rounded-2xl border border-slate-800">
@@ -76,12 +113,35 @@ export default function Contact() {
             </div>
           </div>
 
-          <form className="space-y-4">
-            <input type="text" placeholder="Your Name" className="w-full bg-[#0a0a0a] border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500" />
-            <input type="email" placeholder="Your Email" className="w-full bg-[#0a0a0a] border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500" />
-            <textarea placeholder="Your Message" rows={4} className="w-full bg-[#0a0a0a] border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500"></textarea>
-            <button type="submit" className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl transition-all flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(37,99,235,0.3)]">
-              Send Message <Send size={18} />
+          {/* Form with NAME attributes and onSubmit */}
+          <form className="space-y-4" onSubmit={sendEmail}>
+            <input 
+              type="text" 
+              name="user_name" 
+              placeholder="Your Name" 
+              required
+              className="w-full bg-[#0a0a0a] border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500" 
+            />
+            <input 
+              type="email" 
+              name="user_email" 
+              placeholder="Your Email" 
+              required
+              className="w-full bg-[#0a0a0a] border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500" 
+            />
+            <textarea 
+              name="message" 
+              placeholder="Your Message" 
+              rows={4} 
+              required
+              className="w-full bg-[#0a0a0a] border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500"
+            ></textarea>
+            <button 
+              type="submit" 
+              disabled={loading}
+              className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-bold py-3 rounded-xl transition-all flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(37,99,235,0.3)]"
+            >
+              {loading ? "Sending..." : "Send Message"} <Send size={18} />
             </button>
           </form>
         </motion.div>
