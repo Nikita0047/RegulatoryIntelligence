@@ -116,7 +116,7 @@ def analyze_with_ai(url: str, markdown: str, content_hash: str):
                     "categories (array from: Clinical Trials, Pharmaceuticals, Medical Devices, Biotechnology, Biosimilars, Biologics, Vaccines, GMP, GLP, Pharmacovigilance, Materiovigilance, Food, Animal Health), "
                     "impact_rating (High, Medium, Low, Informational), "
                     "document_type (Guidance, Regulation, Safety Alert, Notice, Enforcement, Approval), "
-                    "recommended_action."
+                    "recommended_action (What should a regulatory professional do?)."
                 ),
             },
             {"role": "user", "content": markdown[:15000]},
