@@ -10,12 +10,12 @@ from playwright.sync_api import sync_playwright
 # CONFIGURATION
 # =====================================================================
 DB_CONNECTION = (
-    "DRIVER={ODBC Driver 17 for SQL Server};"
-    "SERVER=tcp:localhost,63464;"
-    "DATABASE=YourDb;"
-    "Trusted_Connection=yes;"   # or UID=...;PWD=...;
-    "TrustServerCertificate=yes;")
-
+    "Driver={ODBC Driver 17 for SQL Server};"
+    "Server=tcp:localhost,63464;"
+    "Database=ClinimindsRegIntel;"
+    "Trusted_Connection=yes;"
+    "TrustServerCertificate=yes;"
+)
 MAX_DEPTH = 3                 # how many clicks away from the start page we go
 MAX_PAGES_PER_TARGET = 150    # safety cap per authority
 PAGE_TIMEOUT_MS = 30000
@@ -104,7 +104,13 @@ EXCLUDE_RE = re.compile(
     r"press[-_ ]?release|/news\b|newsroom|/blog|\btender|vacanc|recruitment|careers|"
     r"advertis|sponsored|buy now|product demo|pricing plan|/opinion|editorial|"
     r"businessworld|economic times|hindustan times|according to reuters|"
-    r"/core/|install\.php|/user/(login|register)",
+    r"/core/|install\.php|/user/(login|register)|"
+    # IQVIA exclusions:
+    r"visa|immigration|hmrc|dvsa|companies-house|sic|standard-industrial|"
+    r"state[-_ ]?law|senate[-_ ]?bill|assembly[-_ ]?bill|"
+    r"pink[-_ ]?sheet|raps\b|\bdia\b|subscription[-_ ]?only|paid[-_ ]?access|"
+    r"iec[-_ ]?standard|aami[-_ ]?standard|iso[-_ ]?full|astm[-_ ]?full|"
+    r"full[-_ ]?monograph|usp[-_ ]?nf|bp[-_ ]?monograph|ph\.?\s?eur\.?",
     re.I,
 )
 
