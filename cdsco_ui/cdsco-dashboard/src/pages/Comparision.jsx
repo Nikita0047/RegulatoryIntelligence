@@ -9,6 +9,7 @@ import { motion } from 'framer-motion';
 // Map Authorities to Regions
 const AUTHORITY_REGION = {
   "US FDA": "North America",
+  "Health Canada": "North America",
   "EMA": "Europe",
   "UK MHRA": "Europe",
   "CDSCO": "Asia",
@@ -16,7 +17,6 @@ const AUTHORITY_REGION = {
   "PMDA": "Asia",
   "WHO Prequalification": "Global"
 };
-
 const ALL_AUTHORITIES = Object.keys(AUTHORITY_REGION);
 const ALL_REGIONS = [...new Set(Object.values(AUTHORITY_REGION))];
 

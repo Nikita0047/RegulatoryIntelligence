@@ -17,7 +17,17 @@ DB_CONNECTION = (
 
 XPATH_FILTER = "xpath://main | //body[not(.//main)]"
 
-
+# IQVIA Scope: Only national/federal priority authorities
+ALLOWED_AUTHORITIES = {
+    "US FDA",
+    "Health Canada",
+    "EMA",
+    "CDSCO",
+    "UK MHRA",
+    "TGA",
+    "PMDA",
+    "WHO Prequalification",
+}
 
 headers = {
     "x-api-key": API_KEY,
@@ -48,7 +58,7 @@ def create_cdio_watch(source_id, authority, url):
         "title": f"{authority} (SQL ID: {source_id})",
         "time_between_check": {"hours": 4},
         "fetch_backend": "html_webdriver",   # Chrome
-        "webdriver_delay": 30,      
+        "webdriver_delay": 30,
         "include_filters": [XPATH_FILTER],
         "notification_urls": [WEBHOOK_URL],
     }
@@ -72,14 +82,26 @@ def main():
     print("Fetching existing URLs from changedetection.io...")
     existing_urls = get_cdio_watches()
 
-    cursor.execute("""
+    # Query only active, allowed authorities
+    placeholders = ",".join("?" for _ in ALLOWED_AUTHORITIES)
+    query = f"""
         SELECT SourceID, AuthorityName, PageUrl
         FROM SourceRegistry
         WHERE IsActive = 1
+          AND AuthorityName IN ({placeholders})
           AND (LastSyncedToCDIO IS NULL OR LastSyncedToCDIO < DATEADD(day, -1, GETDATE()))
-    """)
+    """
+    cursor.execute(query, tuple(ALLOWED_AUTHORITIES))
     sources = cursor.fetchall()
-    print(f"Found {len(sources)} sources to sync")
+    print(f"Found {len(sources)} in-scope sources to sync")
+
+    # Optional: mark out-of-scope rows inactive so they are never synced
+    cursor.execute(f"""
+        UPDATE SourceRegistry
+        SET IsActive = 0
+        WHERE AuthorityName NOT IN ({placeholders})
+    """, tuple(ALLOWED_AUTHORITIES))
+    conn.commit()
 
     fail_count = 0
     for source in sources:
