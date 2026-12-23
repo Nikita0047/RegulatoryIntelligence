@@ -47,6 +47,29 @@ ALLOWED_AUTHORITIES = {
     "WHO Prequalification"
 }
 
+# Alias mapping so long watch titles / AI outputs normalize to allowed names
+AUTHORITY_ALIASES = {
+    "European Medicines Agency (EMA)": "EMA",
+    "European Medicines Agency": "EMA",
+    "EMA": "EMA",
+    "MHRA": "UK MHRA",
+    "Medicines and Healthcare products Regulatory Agency": "UK MHRA",
+    "UK MHRA": "UK MHRA",
+    "Therapeutic Goods Administration": "TGA",
+    "Therapeutic Goods Administration (TGA)": "TGA",
+    "TGA": "TGA",
+    "Pharmaceuticals and Medical Devices Agency": "PMDA",
+    "Pharmaceuticals and Medical Devices Agency (PMDA)": "PMDA",
+    "PMDA": "PMDA",
+    "WHO": "WHO Prequalification",
+    "WHO Prequalification": "WHO Prequalification",
+    "Health Canada": "Health Canada",
+    "US FDA": "US FDA",
+    "FDA": "US FDA",
+    "CDSCO": "CDSCO",
+    "Central Drugs Standard Control Organization": "CDSCO",
+}
+
 EXCLUDED_URL_PATTERNS = re.compile(
     r"visa|immigration|hmrc|dvsa|company|companies-house|sic|standard-industrial|"
     r"state[-_ ]?law|senate[-_ ]?bill|assembly[-_ ]?bill|"
@@ -67,7 +90,7 @@ EXCLUDED_LABEL_PATTERNS = re.compile(
 def is_excluded_url(url: str) -> bool:
     if not url:
         return True
-    if "#" in url:  # fragment/anchor links
+    if "#" in url:
         return True
     return bool(EXCLUDED_URL_PATTERNS.search(url))
 
@@ -77,7 +100,6 @@ def is_excluded_label(label: str) -> bool:
     return bool(EXCLUDED_LABEL_PATTERNS.search(label))
 
 def clean_findings(findings: list) -> list:
-    """Filter out navigation anchors and out-of-scope links before saving."""
     cleaned = []
     seen = set()
     for f in findings:
@@ -89,6 +111,18 @@ def clean_findings(findings: list) -> list:
             continue
         seen.add(url)
         cleaned.append(f)
+    return cleaned
+
+def normalize_authority(name: str) -> str:
+    if not name:
+        return ""
+    cleaned = name.strip()
+    if cleaned in AUTHORITY_ALIASES:
+        return AUTHORITY_ALIASES[cleaned]
+    # Try case-insensitive match
+    for k, v in AUTHORITY_ALIASES.items():
+        if k.lower() == cleaned.lower():
+            return v
     return cleaned
 
 def row_exists(content_hash: str) -> bool:
@@ -245,9 +279,13 @@ RETURN STRICT JSON:
             print(f"[ai] Rejected by IQVIA scope filter: {url}")
             return
 
-        authority = ai_data.get("authority", "")
+        # --- FIX: Normalize authority via alias mapping ---
+        raw_authority = ai_data.get("authority", "")
+        authority = normalize_authority(raw_authority)
+        ai_data["authority"] = authority
+
         if authority not in ALLOWED_AUTHORITIES:
-            print(f"[ai] Authority '{authority}' not in allowed regulatory list. Skipping.")
+            print(f"[ai] Authority '{raw_authority}' -> '{authority}' not in allowed regulatory list. Skipping.")
             return
 
         # Enforce exact category names

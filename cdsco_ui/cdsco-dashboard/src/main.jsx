@@ -5,6 +5,7 @@ import Dashboard from './pages/dashboard'
 import CategoryDetails from './pages/CategoryDetails'
 import Login from './pages/Login'
 import Comparison from './pages/Comparision'
+import ExpertSummaries from './pages/ExpertSummaries'
 import Contact from './pages/Contact'
 import './index.css'
 
@@ -32,6 +33,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         <Route path="/comparison" element={
           <ProtectedRoute><Comparison /></ProtectedRoute>
         } />
+        <Route path="/expert-summaries" element={<ProtectedRoute><ExpertSummaries /></ProtectedRoute>} />
 
         <Route path="/contact" element={
           <ProtectedRoute><Contact /></ProtectedRoute>

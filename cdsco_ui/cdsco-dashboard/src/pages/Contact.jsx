@@ -56,6 +56,9 @@ export default function Contact() {
           <button onClick={() => navigate('/comparison')} className="px-5 py-2 text-sm font-bold rounded-lg transition-all text-slate-500 hover:text-blue-400">
             CCT
           </button>
+          <button onClick={() => navigate('/expert-summaries')} className="px-5 py-2 text-sm font-bold rounded-lg transition-all text-slate-500 hover:text-blue-400">
+            Expert Insights
+          </button>
           <button onClick={() => navigate('/contact')} className="px-5 py-2 text-sm font-bold rounded-lg transition-all bg-blue-600 text-white shadow-[0_0_15px_rgba(37,99,235,0.4)]">
             Contact Us
           </button>
