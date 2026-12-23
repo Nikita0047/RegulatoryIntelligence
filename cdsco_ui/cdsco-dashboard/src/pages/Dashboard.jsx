@@ -183,7 +183,7 @@ export default function Dashboard() {
 
           <div className="hidden md:flex bg-stone-100 p-1.5 rounded-xl border border-stone-200 gap-1">
             <button onClick={() => navigate('/')} className="px-4 py-2 text-sm font-bold rounded-lg bg-amber-600 text-white shadow-sm">Home</button>
-            <button onClick={() => navigate('/comparison')} className="px-4 py-2 text-sm font-bold rounded-lg text-stone-600 hover:text-amber-700">CCT</button>
+            <button onClick={() => navigate('/comparison')} className="px-4 py-2 text-sm font-bold rounded-lg text-stone-600 hover:text-amber-700">MMMC</button>
             <button onClick={() => navigate('/expert-summaries')} className="px-4 py-2 text-sm font-bold rounded-lg text-stone-600 hover:text-amber-700">Expert Insights</button>
             <button onClick={() => navigate('/contact')} className="px-4 py-2 text-sm font-bold rounded-lg text-stone-600 hover:text-amber-700">Contact Us</button>
           </div>

@@ -194,7 +194,7 @@ export default function Comparison() {
 
         <div className="hidden md:flex bg-[#0a0a0a] p-1.5 rounded-xl border border-blue-900/30 gap-1">
           <button onClick={() => navigate('/')} className="px-5 py-2 text-sm font-bold rounded-lg transition-all text-slate-500 hover:text-blue-400">Home</button>
-          <button onClick={() => navigate('/comparison')} className="px-5 py-2 text-sm font-bold rounded-lg transition-all bg-blue-600 text-white shadow-[0_0_15px_rgba(37,99,235,0.4)]">CCT</button>
+          <button onClick={() => navigate('/comparison')} className="px-5 py-2 text-sm font-bold rounded-lg transition-all bg-blue-600 text-white shadow-[0_0_15px_rgba(37,99,235,0.4)]">MMMC</button>
           <button onClick={() => navigate('/expert-summaries')} className="px-4 py-2 text-sm font-bold rounded-lg transition-all text-stone-600 hover:text-amber-700">
               Expert Insights
             </button>
@@ -215,7 +215,7 @@ export default function Comparison() {
             <button onClick={() => navigate('/')} className="flex items-center gap-2 text-sm font-bold text-blue-400 hover:text-blue-300 mb-4">
               <ArrowLeft size={16} /> Back to Dashboard
             </button>
-            <h1 className="text-4xl font-black text-white">Cross-Country <span className="text-blue-500">Comparison (CCT)</span></h1>
+            <h1 className="text-4xl font-black text-white">Multi Market Matrix <span className="text-blue-500">Comparison</span></h1>
             <p className="text-slate-400 mt-2">Configure a mix of categories, document types, dates, and regions to compare authorities side-by-side.</p>
           </div>
         </div>
