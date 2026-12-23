@@ -4,7 +4,7 @@ import {
   Activity, ShieldAlert, Calendar, FileText, 
   Search, Award, CheckCircle2, UserCheck,
   Send, Mic, MicOff, Volume2, VolumeX, ExternalLink, Sparkles, X, RefreshCw,
-  Filter, ChevronDown
+  Filter, ChevronDown, Tag
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 
@@ -17,7 +17,6 @@ const parseCategories = (catStr) => {
   return String(catStr).replace(/[\[\]"]/g, '').split(',').map(c => c.trim()).filter(Boolean);
 };
 
-// Custom dropdown: clean option rows (no repeated header)
 function FilterDropdown({ label, value, options, onChange, displayMap }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -43,10 +42,7 @@ function FilterDropdown({ label, value, options, onChange, displayMap }) {
         className="w-full flex items-center justify-between bg-stone-50 border border-stone-200 rounded-xl px-4 py-2.5 text-xs font-bold text-stone-800 hover:bg-white hover:border-amber-500 focus:outline-none focus:border-amber-600 transition-all"
       >
         <span className="truncate">{currentLabel}</span>
-        <ChevronDown
-          size={16}
-          className={`text-amber-600 transition-transform ${open ? "rotate-180" : ""}`}
-        />
+        <ChevronDown size={16} className={`text-amber-600 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
 
       {open && (
@@ -57,10 +53,7 @@ function FilterDropdown({ label, value, options, onChange, displayMap }) {
             return (
               <div
                 key={opt}
-                onClick={() => {
-                  onChange(opt);
-                  setOpen(false);
-                }}
+                onClick={() => { onChange(opt); setOpen(false); }}
                 className={`px-3 py-2.5 rounded-xl cursor-pointer transition-colors text-sm font-semibold ${
                   isSelected
                     ? "bg-amber-50 border border-amber-200 text-amber-800"
@@ -87,7 +80,14 @@ export default function ExpertSummaries() {
   const [filterCategory, setFilterCategory] = useState("All");
   const [filterAuthority, setFilterAuthority] = useState("All");
   const [filterTime, setFilterTime] = useState("All");
+  const [filterTag, setFilterTag] = useState("All");
   const [selectedSummary, setSelectedSummary] = useState(null);
+
+  // Multi-select for Save & Tag
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [showTagModal, setShowTagModal] = useState(false);
+  const [tagInput, setTagInput] = useState("");
+  const [savingTags, setSavingTags] = useState(false);
 
   const [chatInput, setChatInput] = useState("");
   const [chatHistory, setChatHistory] = useState([]);
@@ -101,7 +101,7 @@ export default function ExpertSummaries() {
     const token = localStorage.getItem('token');
     if (!token) { window.location.href = '/login'; return; }
 
-    fetch('http://localhost:8001/api/updates', {
+    fetch('http://localhost:8001/api/expert-insights', {
       headers: { 'Authorization': `Bearer ${token}` }
     })
       .then(res => {
@@ -131,6 +131,7 @@ export default function ExpertSummaries() {
 
   const categories = ["All", ...new Set(updates.flatMap(u => parseCategories(u.Categories)))].filter(Boolean);
   const authorities = ["All", ...new Set(updates.map(u => u.AuthorityName))].filter(Boolean);
+  const allTags = ["All", ...new Set(updates.flatMap(u => Array.isArray(u.Tags) ? u.Tags : []))].filter(Boolean);
   const timeRanges = [
     { label: "All Time", value: "All" },
     { label: "Last 7 Days", value: "7" },
@@ -141,6 +142,7 @@ export default function ExpertSummaries() {
   const filteredSummaries = updates.filter(item => {
     const matchCategory = filterCategory === "All" || parseCategories(item.Categories).includes(filterCategory);
     const matchAuthority = filterAuthority === "All" || item.AuthorityName === filterAuthority;
+    const matchTag = filterTag === "All" || (Array.isArray(item.Tags) && item.Tags.includes(filterTag));
     const matchSearch = (item.Headline || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
                         (item.AuthorityName || "").toLowerCase().includes(searchTerm.toLowerCase());
 
@@ -151,14 +153,14 @@ export default function ExpertSummaries() {
       const diffDays = Math.ceil(Math.abs(now - itemDate) / (1000 * 60 * 60 * 24));
       matchTime = diffDays <= parseInt(filterTime);
     }
-    return matchCategory && matchAuthority && matchSearch && matchTime;
+    return matchCategory && matchAuthority && matchTag && matchSearch && matchTime;
   });
 
   useEffect(() => {
     if (filteredSummaries.length > 0 && (!selectedSummary || !filteredSummaries.find(s => s.RecordID === selectedSummary.RecordID))) {
       setSelectedSummary(filteredSummaries[0]);
     }
-  }, [filterCategory, filterAuthority, filterTime, searchTerm, updates]);
+  }, [filterCategory, filterAuthority, filterTime, filterTag, searchTerm, updates]);
 
   useEffect(() => {
     if (!selectedSummary) return;
@@ -172,6 +174,7 @@ export default function ExpertSummaries() {
     setIsSpeaking(false);
   }, [selectedSummary]);
 
+  // Speech recognition setup unchanged
   useEffect(() => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) return;
@@ -231,15 +234,122 @@ export default function ExpertSummaries() {
     setChatHistory(prev => [...prev, { sender: "user", text: userQuestion }]);
     setChatLoading(true);
 
-    const rawAction = selectedSummary.RawJSON?.ai?.recommended_action ||
-                      selectedSummary.RawJSON?.ai?.action ||
-                      "Review the official document for compliance impact.";
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch(
+        `http://localhost:8001/api/expert-insights/${selectedSummary.RecordID}/ask`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ question: userQuestion })
+        }
+      );
 
-    setTimeout(() => {
-      const aiResponse = `Regarding "${selectedSummary.Headline}" (${selectedSummary.AuthorityName}): ${selectedSummary.AISummary} Recommended action: ${rawAction}`;
-      setChatHistory(prev => [...prev, { sender: "ai", text: aiResponse }]);
+      if (res.status === 401) {
+        localStorage.removeItem('token');
+        window.location.href = '/login';
+        return;
+      }
+
+      const data = await res.json();
+      setChatHistory(prev => [
+        ...prev,
+        { sender: "ai", text: data.answer || "No answer returned." }
+      ]);
+    } catch (err) {
+      console.error("AI ask failed:", err);
+      setChatHistory(prev => [
+        ...prev,
+        { sender: "ai", text: "Failed to get an answer from the expert assistant." }
+      ]);
+    } finally {
       setChatLoading(false);
-    }, 600);
+    }
+  };
+
+  // --- SAVE & TAG HANDLERS ---
+  const toggleSelect = (recordId, e) => {
+    e.stopPropagation();
+    setSelectedIds(prev =>
+      prev.includes(recordId)
+        ? prev.filter(id => id !== recordId)
+        : [...prev, recordId]
+    );
+  };
+
+  const selectAllVisible = () => {
+    if (selectedIds.length === filteredSummaries.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(filteredSummaries.map(u => u.RecordID));
+    }
+  };
+
+  const handleSaveTags = async () => {
+    if (selectedIds.length === 0) {
+      alert("Please select at least one insight to tag.");
+      return;
+    }
+
+    const newTags = tagInput.split(",").map(t => t.trim()).filter(Boolean);
+    if (newTags.length === 0) {
+      alert("Please enter at least one tag.");
+      return;
+    }
+
+    setSavingTags(true);
+    try {
+      const token = localStorage.getItem('token');
+
+      const updatedTagsByRecord = {};
+      for (const recordId of selectedIds) {
+        const existing = updates.find(u => u.RecordID === recordId)?.Tags || [];
+        const merged = Array.from(new Set([...existing, ...newTags]));
+
+        const res = await fetch(
+          `http://localhost:8001/api/expert-insights/${recordId}/tags`,
+          {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ tags: merged })
+          }
+        );
+
+        if (!res.ok) throw new Error(`Tag update failed for ${recordId}`);
+        const data = await res.json();
+        updatedTagsByRecord[recordId] = data.tags || merged;
+      }
+
+      setUpdates(prev =>
+        prev.map(u =>
+          updatedTagsByRecord[u.RecordID]
+            ? { ...u, Tags: updatedTagsByRecord[u.RecordID] }
+            : u
+        )
+      );
+
+      if (selectedSummary && updatedTagsByRecord[selectedSummary.RecordID]) {
+        setSelectedSummary({
+          ...selectedSummary,
+          Tags: updatedTagsByRecord[selectedSummary.RecordID]
+        });
+      }
+
+      setShowTagModal(false);
+      setTagInput("");
+      setSelectedIds([]);
+    } catch (err) {
+      console.error("Save tags failed:", err);
+      alert("Could not save tags. Check backend /tags endpoint.");
+    } finally {
+      setSavingTags(false);
+    }
   };
 
   if (loading) return (
@@ -269,7 +379,7 @@ export default function ExpertSummaries() {
 
         <div className="hidden md:flex bg-stone-100 p-1.5 rounded-xl border border-stone-200 gap-1">
           <button onClick={() => navigate('/')} className="px-4 py-2 text-sm font-bold rounded-lg text-stone-600 hover:text-amber-700">Home</button>
-          <button onClick={() => navigate('/comparison')} className="px-4 py-2 text-sm font-bold rounded-lg text-stone-600 hover:text-amber-700">CCT</button>
+          <button onClick={() => navigate('/comparison')} className="px-4 py-2 text-sm font-bold rounded-lg text-stone-600 hover:text-amber-700">MMMC</button>
           <button onClick={() => navigate('/expert-summaries')} className="px-4 py-2 text-sm font-bold rounded-lg bg-amber-600 text-white shadow-sm">Expert Insights</button>
           <button onClick={() => navigate('/contact')} className="px-4 py-2 text-sm font-bold rounded-lg text-stone-600 hover:text-amber-700">Contact Us</button>
         </div>
@@ -308,24 +418,36 @@ export default function ExpertSummaries() {
               <h3 className="text-lg font-black text-stone-900 uppercase tracking-wide">Filter Insights</h3>
             </div>
 
-            <div className="flex bg-stone-100 p-1.5 rounded-xl border border-stone-200">
-              {timeRanges.map(t => (
-                <button
-                  key={t.value}
-                  onClick={() => setFilterTime(t.value)}
-                  className={`px-4 py-2 text-xs font-bold rounded-lg transition-all ${
-                    filterTime === t.value
-                      ? 'bg-amber-600 text-white shadow-sm'
-                      : 'text-stone-600 hover:text-amber-700'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
+            <div className="flex items-center gap-3">
+              <div className="flex bg-stone-100 p-1.5 rounded-xl border border-stone-200">
+                {timeRanges.map(t => (
+                  <button
+                    key={t.value}
+                    onClick={() => setFilterTime(t.value)}
+                    className={`px-4 py-2 text-xs font-bold rounded-lg transition-all ${
+                      filterTime === t.value
+                        ? 'bg-amber-600 text-white shadow-sm'
+                        : 'text-stone-600 hover:text-amber-700'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* SAVE & TAG BUTTON */}
+              <button
+                type="button"
+                onClick={() => setShowTagModal(true)}
+                className="flex items-center gap-2 px-4 py-2.5 text-xs font-black text-white bg-amber-600 hover:bg-amber-500 rounded-xl shadow-sm transition-all"
+              >
+                <Tag size={15} />
+                Save & Tag {selectedIds.length > 0 ? `(${selectedIds.length})` : ""}
+              </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             {/* Search */}
             <div>
               <label className="text-xs font-black text-stone-500 uppercase tracking-widest block mb-2">Search</label>
@@ -341,7 +463,6 @@ export default function ExpertSummaries() {
               </div>
             </div>
 
-            {/* Category Custom Dropdown */}
             <FilterDropdown
               label="Category"
               value={filterCategory}
@@ -350,7 +471,6 @@ export default function ExpertSummaries() {
               displayMap={(v) => v === "All" ? "All Categories" : v}
             />
 
-            {/* Authority Custom Dropdown */}
             <FilterDropdown
               label="Authority"
               value={filterAuthority}
@@ -358,11 +478,19 @@ export default function ExpertSummaries() {
               onChange={setFilterAuthority}
               displayMap={(v) => v === "All" ? "All Authorities" : v}
             />
+
+            <FilterDropdown
+              label="Tag"
+              value={filterTag}
+              options={allTags}
+              onChange={setFilterTag}
+              displayMap={(v) => v === "All" ? "All Tags" : v}
+            />
           </div>
 
-          {(searchTerm || filterCategory !== "All" || filterAuthority !== "All" || filterTime !== "All") && (
+          {(searchTerm || filterCategory !== "All" || filterAuthority !== "All" || filterTime !== "All" || filterTag !== "All") && (
             <button
-              onClick={() => { setSearchTerm(""); setFilterCategory("All"); setFilterAuthority("All"); setFilterTime("All"); }}
+              onClick={() => { setSearchTerm(""); setFilterCategory("All"); setFilterAuthority("All"); setFilterTime("All"); setFilterTag("All"); }}
               className="mt-4 text-xs font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 px-3 py-1.5 rounded-lg inline-flex items-center gap-1"
             >
               <X size={14} /> Reset Filters
@@ -381,9 +509,19 @@ export default function ExpertSummaries() {
           
           {/* Left List */}
           <div className="lg:col-span-4 space-y-4">
-            <h3 className="text-xs font-black text-stone-400 uppercase tracking-widest">Select Insight ({filteredSummaries.length})</h3>
+            <div className="flex justify-between items-center">
+              <h3 className="text-xs font-black text-stone-400 uppercase tracking-widest">Select Insight ({filteredSummaries.length})</h3>
+              <button
+                onClick={selectAllVisible}
+                className="text-xs font-bold text-amber-700 hover:text-amber-800"
+              >
+                {selectedIds.length === filteredSummaries.length && filteredSummaries.length > 0 ? "Clear all" : "Select all"}
+              </button>
+            </div>
+
             {filteredSummaries.map((item) => {
               const isSelected = selectedSummary?.RecordID === item.RecordID;
+              const isChecked = selectedIds.includes(item.RecordID);
               const catList = parseCategories(item.Categories);
               return (
                 <motion.div
@@ -395,7 +533,16 @@ export default function ExpertSummaries() {
                   }`}
                 >
                   <div className="flex justify-between items-center mb-2">
-                    <span className="text-xs font-black text-amber-800 bg-amber-100 px-2 py-0.5 rounded border border-amber-200">{item.AuthorityName}</span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={(e) => toggleSelect(item.RecordID, e)}
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-4 h-4 accent-amber-600 cursor-pointer"
+                      />
+                      <span className="text-xs font-black text-amber-800 bg-amber-100 px-2 py-0.5 rounded border border-amber-200">{item.AuthorityName}</span>
+                    </div>
                     <span className={`text-xs font-bold px-2 py-0.5 rounded ${
                       item.ImpactRating === 'High' ? 'bg-orange-100 text-orange-800' : 'bg-amber-100 text-amber-800'
                     }`}>{item.ImpactRating}</span>
@@ -405,6 +552,15 @@ export default function ExpertSummaries() {
                     <span>{catList[0] || "General"}</span>
                     <span>{new Date(item.CreatedAt).toLocaleDateString()}</span>
                   </div>
+                  {item.Tags?.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mt-2">
+                      {item.Tags.map(tag => (
+                        <span key={tag} className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">
+                          #{tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </motion.div>
               );
             })}
@@ -436,11 +592,22 @@ export default function ExpertSummaries() {
                     </button>
                   </div>
 
+                  {selectedSummary.Tags?.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mb-4">
+                      {selectedSummary.Tags.map(tag => (
+                        <span key={tag} className="text-xs font-bold text-amber-800 bg-amber-100 border border-amber-200 px-2.5 py-1 rounded-lg">
+                          #{tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
                   <div className="space-y-4 text-stone-700 text-sm leading-relaxed mb-6 whitespace-pre-line">
                     {selectedSummary.AISummary}
                     {"\n\n"}
                     <strong className="text-stone-900">Recommended Action:</strong>{" "}
-                    {selectedSummary.RawJSON?.ai?.recommended_action ||
+                    {selectedSummary.RecommendedAction ||
+                      selectedSummary.RawJSON?.ai?.recommended_action ||
                       selectedSummary.RawJSON?.ai?.action ||
                       "Review the official regulatory document for applicability to your product portfolio and update internal compliance SOPs accordingly."}
                   </div>
@@ -537,6 +704,52 @@ export default function ExpertSummaries() {
         </div>
 
       </main>
+
+      {/* SAVE & TAG MODAL */}
+      {showTagModal && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-stone-200 rounded-3xl p-6 md:p-8 w-full max-w-md shadow-2xl">
+            <div className="flex items-center gap-2 mb-4">
+              <div className="bg-amber-100 p-2 rounded-xl text-amber-700 border border-amber-200">
+                <Tag size={18} />
+              </div>
+              <div>
+                <h3 className="text-lg font-black text-stone-900">Save & Tag Insights</h3>
+                <p className="text-xs text-stone-500">{selectedIds.length} insight(s) selected</p>
+              </div>
+            </div>
+
+            <label className="text-xs font-black text-stone-500 uppercase tracking-widest block mb-2">
+              Tags (comma separated)
+            </label>
+            <input
+              type="text"
+              value={tagInput}
+              onChange={(e) => setTagInput(e.target.value)}
+              placeholder="e.g., high-priority, vaccines, follow-up"
+              className="w-full bg-stone-50 border border-stone-200 rounded-xl px-4 py-3 text-sm text-stone-900 focus:bg-white focus:outline-none focus:border-amber-600 mb-4"
+            />
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => { setShowTagModal(false); setTagInput(""); }}
+                className="px-4 py-2.5 rounded-xl text-xs font-bold text-stone-600 bg-stone-100 hover:bg-stone-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingTags}
+                onClick={handleSaveTags}
+                className="px-5 py-2.5 rounded-xl text-xs font-black text-white bg-amber-600 hover:bg-amber-500 disabled:opacity-50 shadow-sm"
+              >
+                {savingTags ? "Saving..." : "Save Tags"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
