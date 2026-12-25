@@ -205,7 +205,7 @@ def analyze_with_ai(url: str, markdown: str, content_hash: str):
 
     api_key = os.environ.get("AI_API_KEY", "").strip()
     api_url = os.environ.get("AI_API_URL", "").strip().rstrip("/")
-    model = os.environ.get("AI_MODEL", "gemini-1.5-flash").strip()
+    model = os.environ.get("AI_MODEL", "gemini-2.5-flash").strip()
 
     if not api_key or not api_url:
         print("[ai] Error: AI_API_KEY or AI_API_URL missing in .env")
