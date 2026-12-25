@@ -1,3 +1,5 @@
+from flask import flash
+
 from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,7 +12,9 @@ import json
 import os
 import requests
 from pathlib import Path
+from dotenv import load_dotenv
 
+load_dotenv(Path(__file__).resolve().parent / ".env", override=True)
 # --- SECURITY CONFIG ---
 SECRET_KEY = "super_secret_cliniminds_key_change_in_production"
 ALGORITHM = "HS256"
@@ -362,43 +366,39 @@ def update_expert_insight_tags(
 def ask_expert_insight(record_id: str, req: AskRequest, current_user: User = Depends(get_current_user)):
     try:
         conn = pyodbc.connect(DB_CONNECTION)
-        cursor = conn.cursor()
-
-        cursor.execute("""
-            SELECT AuthorityName, Headline, AISummary, Categories, ImpactRating,
-                   DocumentType, SourceUrl, CreatedAt, RawJSON
-            FROM UpdateRecords
-            WHERE RecordID = ?
-        """, (record_id,))
-        row = cursor.fetchone()
-        conn.close()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT AuthorityName, Headline, AISummary, Categories, ImpactRating,
+                       DocumentType, SourceUrl, CreatedAt, RawJSON
+                FROM UpdateRecords
+                WHERE RecordID = ?
+            """, (record_id,))
+            row = cursor.fetchone()
+        finally:
+            conn.close()
 
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
 
         authority, headline, summary, categories, impact, doc_type, source_url, created_at, raw_json = row
         raw = json.loads(raw_json) if isinstance(raw_json, str) else (raw_json or {})
-        ai = raw.get("ai", {})
+        ai = raw.get("ai") or {}
         recommended = ai.get("recommended_action") or ai.get("action") or "Review the official document."
 
-        env_path = Path(__file__).resolve().parent / ".env"
-        if env_path.exists():
-            for line in env_path.read_text().splitlines():
-                if line.strip() and not line.startswith("#") and "=" in line:
-                    k, v = line.split("=", 1)
-                    os.environ.setdefault(k.strip(), v.strip())
+        fallback = f'Regarding "{headline}" ({authority}): {summary} Recommended action: {recommended}'
 
         api_key = os.environ.get("AI_API_KEY", "").strip()
         api_url = os.environ.get("AI_API_URL", "").strip().rstrip("/")
-        model = os.environ.get("AI_MODEL", "gemini-1.5-flash").strip()
+        model = os.environ.get("AI_MODEL", "gemini-3.5-flash").strip()
 
         if not api_key or not api_url:
-            return {
-                "answer": f"Regarding \"{headline}\" ({authority}): {summary} Recommended action: {recommended}",
-            }
+            print("AI ERROR: AI_API_KEY or AI_API_URL is missing")
+            return {"answer": fallback}
 
         system_prompt = (
-            f"You are an expert regulatory affairs assistant. Answer the user's question strictly based on the following official document context.\n\n"
+            "You are an expert regulatory affairs assistant. Answer the user's question strictly "
+            "based on the following official document context.\n\n"
             f"Authority: {authority}\n"
             f"Headline: {headline}\n"
             f"Document Type: {doc_type}\n"
@@ -406,34 +406,35 @@ def ask_expert_insight(record_id: str, req: AskRequest, current_user: User = Dep
             f"Summary: {summary}\n"
             f"Recommended Action: {recommended}\n"
             f"Source URL: {source_url}\n\n"
-            f"If the answer is not in the document, say so clearly and do not invent details. Keep answers concise and professional."
+            "If the answer is not in the document, say so clearly and do not invent details. "
+            "Keep answers concise and professional."
         )
 
         payload = {
-            "model": model,
-            "temperature": 0.2,
+            "model": "gemini-3.5-flash",
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": req.question},
             ],
         }
-
         headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
 
         try:
             resp = requests.post(f"{api_url}/chat/completions", json=payload, headers=headers, timeout=45)
+            if not resp.ok:
+                print("AI ERROR:", resp.status_code, model, resp.text)
             resp.raise_for_status()
-            answer = resp.json()["choices"][0]["message"]["content"].strip()
-            return {"answer": answer}
+            return {"answer": resp.json()["choices"][0]["message"]["content"].strip()}
         except Exception as e:
-            return {
-                "answer": f"(AI unavailable: {e}) Regarding \"{headline}\" ({authority}): {summary} Recommended action: {recommended}",
-            }
+            print("AI ERROR:", repr(e))
+            return {"answer": f"(AI unavailable) {fallback}"}
+
 
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        print("SERVER ERROR:", repr(e))
+        raise HTTPException(status_code=500, detail="Could not process the question")
 
 
 # --- CONTACT US ENDPOINT ---
